@@ -12,7 +12,7 @@
 	const LINKED_ICON_PATH = 'M10 17.389H8.444A5.194';
 	const PADDING_LABELS = ['padding', 'innenabstand'];
 	const MARGIN_LABELS = ['margin', 'außenabstand', 'aussenabstand'];
-	const LAYOUT_MENU_ITEM_LABELS = [
+	const LAYOUT_MENU_ALIASES = [
 		'inhaltsbreite',
 		'erweiterte breite',
 		'anordnung',
@@ -32,12 +32,13 @@
 	}
 
 	function mergeDefaultControls(spacing, next) {
-		const current = {
+		return {
 			...(typeof spacing.defaultControls === 'object' ? spacing.defaultControls : {}),
-			...(typeof spacing.__experimentalDefaultControls === 'object' ? spacing.__experimentalDefaultControls : {}),
+			...(typeof spacing.__experimentalDefaultControls === 'object'
+				? spacing.__experimentalDefaultControls
+				: {}),
 			...next,
 		};
-		return current;
 	}
 
 	addFilter(
@@ -86,6 +87,11 @@
 
 	function normalizeLabel(text) {
 		return (text ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
+	}
+
+	function labelMatches(text, aliases) {
+		const normalized = normalizeLabel(text);
+		return aliases.some((alias) => normalized.includes(alias));
 	}
 
 	function sleep(ms) {
@@ -207,6 +213,12 @@
 		return '';
 	}
 
+	function spacingControlVisible(kind) {
+		return Array.from(document.querySelectorAll('.spacing-sizes-control')).some(
+			(control) => spacingControlKind(control) === kind
+		);
+	}
+
 	function unlinkSpacingValues() {
 		let touched = false;
 		document.querySelectorAll('.spacing-sizes-control').forEach((control) => {
@@ -221,7 +233,9 @@
 				return;
 			}
 
-			const linkButton = control.querySelector('.spacing-sizes-control__header button.components-button.has-icon');
+			const linkButton = control.querySelector(
+				'.spacing-sizes-control__header button.components-button.has-icon'
+			);
 			if (linkButton && isSpacingLinkButtonLinked(linkButton)) {
 				nativeClick(linkButton);
 				touched = true;
@@ -241,7 +255,9 @@
 			if (tab.getAttribute('aria-selected') !== 'true') {
 				return false;
 			}
-			const label = normalizeLabel(`${tab.textContent ?? ''} ${tab.id ?? ''} ${tab.getAttribute('aria-controls') ?? ''}`);
+			const label = normalizeLabel(
+				`${tab.textContent ?? ''} ${tab.id ?? ''} ${tab.getAttribute('aria-controls') ?? ''}`
+			);
 			return label.includes('stile') || label.includes('design') || label.includes('styles');
 		});
 	}
@@ -251,7 +267,9 @@
 			return false;
 		}
 		const target = Array.from(document.querySelectorAll('[role="tab"]')).find((tab) => {
-			const label = normalizeLabel(`${tab.textContent ?? ''} ${tab.id ?? ''} ${tab.getAttribute('aria-controls') ?? ''}`);
+			const label = normalizeLabel(
+				`${tab.textContent ?? ''} ${tab.id ?? ''} ${tab.getAttribute('aria-controls') ?? ''}`
+			);
 			return label.includes('stile') || label.includes('design') || label.includes('styles');
 		});
 		if (!target || target.getAttribute('aria-selected') === 'true') {
@@ -262,14 +280,23 @@
 	}
 
 	function needsDesignTabPanels() {
-		return features.expand_layout || features.unlink_padding || features.unlink_margin;
+		return (
+			features.expand_layout ||
+			features.expand_padding ||
+			features.expand_margin ||
+			features.unlink_padding ||
+			features.unlink_margin
+		);
 	}
 
 	async function ensureDesignTabPanels() {
 		if (!needsDesignTabPanels()) {
 			return true;
 		}
-		if (document.querySelector('.dimensions-block-support-panel') || document.querySelector('.layout-block-support-panel')) {
+		if (
+			document.querySelector('.dimensions-block-support-panel') ||
+			document.querySelector('.layout-block-support-panel')
+		) {
 			return true;
 		}
 		if (!openDesignTab()) {
@@ -282,48 +309,45 @@
 		);
 	}
 
-	function layoutToggleIsOn(panel) {
-		const toggle = panel.querySelector('.components-toggle-control input[type="checkbox"]');
-		return !toggle || toggle.checked;
-	}
-
-	function getLayoutMenuButton(panel) {
-		return panel.querySelector(
-			'button[aria-label="Layout-Optionen"], button[aria-label="Layout options"]'
-		);
-	}
-
-	function getLayoutOptionsMenu() {
-		return document.querySelector(
-			'[role="menu"][aria-label="Layout-Optionen"], [role="menu"][aria-label="Layout options"]'
-		);
-	}
-
-	function layoutWidthControlsVisible(panel) {
+	function getPanelOptionsButton(panel) {
 		if (!panel) {
-			return false;
+			return null;
 		}
-		const labels = Array.from(panel.querySelectorAll(
-			'.components-input-control__label, .components-base-control__label, .components-toggle-group-control label, legend'
-		)).map((el) => normalizeLabel(el.textContent));
-		return labels.includes('inhaltsbreite')
-			|| labels.includes('content width')
-			|| labels.includes('erweiterte breite')
-			|| labels.includes('wide width')
-			|| labels.includes('anordnung')
-			|| labels.includes('justification');
+		const labeled = Array.from(panel.querySelectorAll('button[aria-label]')).find((button) => {
+			const label = normalizeLabel(button.getAttribute('aria-label'));
+			return (
+				label.includes('optionen') ||
+				label.includes('options') ||
+				label.includes('maße') ||
+				label.includes('dimensions') ||
+				label.includes('layout')
+			);
+		});
+		if (labeled) {
+			return labeled;
+		}
+		return panel.querySelector(
+			'.components-tools-panel-header button[aria-expanded], .components-dropdown-menu button'
+		);
 	}
 
-	function clickUncheckedLayoutItems(menu) {
+	function getOpenOptionsMenu() {
+		return document.querySelector(
+			'[role="menu"][aria-label*="Optionen"], [role="menu"][aria-label*="options"], [role="menu"][aria-label*="Maße"], [role="menu"][aria-label*="Dimensions"], [role="menu"][aria-label*="Layout"]'
+		);
+	}
+
+	function clickUncheckedMenuItems(menu, aliases) {
 		let clicked = 0;
 		menu.querySelectorAll('[role="menuitemcheckbox"]').forEach((button) => {
 			if (button.getAttribute('aria-checked') === 'true') {
 				return;
 			}
-			const itemText = normalizeLabel(
-				button.querySelector('.components-menu-item__item')?.textContent ?? ''
-			);
-			if (!LAYOUT_MENU_ITEM_LABELS.includes(itemText)) {
+			const itemText =
+				button.querySelector('.components-menu-item__item')?.textContent ??
+				button.textContent ??
+				'';
+			if (!labelMatches(itemText, aliases)) {
 				return;
 			}
 			nativeClick(button);
@@ -332,12 +356,8 @@
 		return clicked;
 	}
 
-	async function expandLayoutControls(panel) {
-		if (!layoutToggleIsOn(panel) || layoutWidthControlsVisible(panel)) {
-			return true;
-		}
-
-		const menuButton = getLayoutMenuButton(panel);
+	async function openPanelMenuAndEnable(panel, aliases) {
+		const menuButton = getPanelOptionsButton(panel);
 		if (!menuButton) {
 			return false;
 		}
@@ -346,7 +366,7 @@
 			nativeClick(menuButton);
 		}
 
-		const menu = await waitFor(getLayoutOptionsMenu, 1000);
+		const menu = await waitFor(getOpenOptionsMenu, 1000);
 		if (!menu) {
 			return false;
 		}
@@ -354,7 +374,7 @@
 		const popover = menu.closest('.components-popover');
 		hideOverlay(menu);
 		hideOverlay(popover);
-		clickUncheckedLayoutItems(menu);
+		clickUncheckedMenuItems(menu, aliases);
 		await sleep(50);
 
 		if (menuButton.getAttribute('aria-expanded') === 'true') {
@@ -362,9 +382,123 @@
 		}
 		restoreOverlay(menu);
 		restoreOverlay(popover);
-
 		await sleep(50);
-		return layoutWidthControlsVisible(document.querySelector('.layout-block-support-panel'));
+		return true;
+	}
+
+	function selectedBlockSupportsSpacing(key) {
+		const block = select?.('core/block-editor')?.getSelectedBlock?.();
+		if (!block?.name || !wp.blocks?.getBlockSupport) {
+			return false;
+		}
+		const spacing = wp.blocks.getBlockSupport(block.name, 'spacing');
+		if (spacing === true) {
+			return true;
+		}
+		return hasSpacingSupport(spacing, key);
+	}
+
+	function neededDimensionAliases() {
+		const aliases = [];
+		if (features.expand_padding && selectedBlockSupportsSpacing('padding')) {
+			aliases.push(...PADDING_LABELS);
+		}
+		if (features.expand_margin && selectedBlockSupportsSpacing('margin')) {
+			aliases.push(...MARGIN_LABELS);
+		}
+		return aliases;
+	}
+
+	function dimensionsFullyVisible() {
+		if (
+			features.expand_padding &&
+			selectedBlockSupportsSpacing('padding') &&
+			!spacingControlVisible('padding')
+		) {
+			return false;
+		}
+		if (
+			features.expand_margin &&
+			selectedBlockSupportsSpacing('margin') &&
+			!spacingControlVisible('margin')
+		) {
+			return false;
+		}
+		return true;
+	}
+
+	async function expandDimensionControls(panel) {
+		if (!features.expand_padding && !features.expand_margin) {
+			return true;
+		}
+		if (!panel) {
+			return false;
+		}
+		if (dimensionsFullyVisible()) {
+			return true;
+		}
+
+		const aliases = neededDimensionAliases();
+		if (!aliases.length) {
+			return true;
+		}
+
+		await openPanelMenuAndEnable(panel, aliases);
+		return dimensionsFullyVisible();
+	}
+
+	function layoutWidthControlsVisible(panel) {
+		if (!panel) {
+			return false;
+		}
+		const labels = Array.from(
+			panel.querySelectorAll(
+				'.components-input-control__label, .components-base-control__label, .components-toggle-group-control label, legend'
+			)
+		).map((el) => normalizeLabel(el.textContent));
+		return labels.some((label) => LAYOUT_MENU_ALIASES.some((alias) => label.includes(alias)));
+	}
+
+	async function ensureInnerContentWidth(panel) {
+		const toggle = panel.querySelector('.components-toggle-control input[type="checkbox"]');
+		if (!toggle) {
+			return true;
+		}
+		if (toggle.checked) {
+			return true;
+		}
+		nativeClick(toggle);
+		await sleep(150);
+		return !!toggle.checked;
+	}
+
+	async function expandLayoutControls(panel) {
+		if (!panel) {
+			return false;
+		}
+
+		const toggleReady = await ensureInnerContentWidth(panel);
+		if (!toggleReady) {
+			return false;
+		}
+
+		if (layoutWidthControlsVisible(panel)) {
+			return true;
+		}
+
+		await openPanelMenuAndEnable(panel, LAYOUT_MENU_ALIASES);
+		return layoutWidthControlsVisible(
+			document.querySelector('.layout-block-support-panel') ?? panel
+		);
+	}
+
+	function spacingFeaturesNeeded() {
+		return (
+			features.expand_padding ||
+			features.expand_margin ||
+			features.unlink_padding ||
+			features.unlink_margin
+		);
 	}
 
 	async function enhanceInspector() {
@@ -380,15 +514,29 @@
 		}
 
 		try {
-			let spacingDone = !(features.unlink_padding || features.unlink_margin);
-			if (!spacingDone && dimensionsPanel) {
-				unlinkSpacingValues();
-				spacingDone = true;
+			let spacingDone = !spacingFeaturesNeeded();
+			if (!spacingDone) {
+				if (!dimensionsPanel) {
+					spacingDone = true;
+				} else {
+					const expandNeeded =
+						(features.expand_padding && selectedBlockSupportsSpacing('padding')) ||
+						(features.expand_margin && selectedBlockSupportsSpacing('margin'));
+					const expanded = expandNeeded
+						? await expandDimensionControls(dimensionsPanel)
+						: true;
+					if (features.unlink_padding || features.unlink_margin) {
+						unlinkSpacingValues();
+					}
+					spacingDone = expandNeeded ? expanded && dimensionsFullyVisible() : true;
+				}
 			}
 
 			let layoutDone = !features.expand_layout;
-			if (!layoutDone && layoutPanel) {
-				layoutDone = await expandLayoutControls(layoutPanel);
+			if (!layoutDone) {
+				layoutDone = layoutPanel
+					? await expandLayoutControls(layoutPanel)
+					: true;
 			}
 
 			return { spacing: spacingDone, layout: layoutDone, ready: true };
@@ -405,7 +553,7 @@
 	let retriesForCurrent = 0;
 
 	function blockFullyEnhanced() {
-		const spacingNeeded = features.unlink_padding || features.unlink_margin;
+		const spacingNeeded = spacingFeaturesNeeded();
 		const layoutNeeded = features.expand_layout;
 		return (!spacingNeeded || spacingDoneForBlock) && (!layoutNeeded || layoutDoneForBlock);
 	}
@@ -426,7 +574,10 @@
 					}
 					if (!result.ready) {
 						retriesForCurrent += 1;
-					} else if (!result.layout && features.expand_layout) {
+					} else if (
+						(!result.layout && features.expand_layout) ||
+						(!result.spacing && spacingFeaturesNeeded())
+					) {
 						retriesForCurrent += 1;
 					}
 					if (retriesForCurrent >= 10) {
@@ -451,7 +602,7 @@
 				return;
 			}
 			lastBlockId = clientId;
-			spacingDoneForBlock = !(features.unlink_padding || features.unlink_margin);
+			spacingDoneForBlock = !spacingFeaturesNeeded();
 			layoutDoneForBlock = !features.expand_layout;
 			retriesForCurrent = 0;
 			if (clientId) {
@@ -460,9 +611,16 @@
 		});
 	}
 
-	const needsDomWork = features.expand_layout || features.unlink_padding || features.unlink_margin;
+	const needsDomWork =
+		features.expand_layout ||
+		features.expand_padding ||
+		features.expand_margin ||
+		features.unlink_padding ||
+		features.unlink_margin;
+
 	if (needsDomWork) {
-		const observerRoot = document.querySelector('.interface-interface-skeleton__sidebar') ?? document.body;
+		const observerRoot =
+			document.querySelector('.interface-interface-skeleton__sidebar') ?? document.body;
 		const observer = new MutationObserver(() => {
 			if (!lastBlockId || blockFullyEnhanced() || inflight) {
 				return;

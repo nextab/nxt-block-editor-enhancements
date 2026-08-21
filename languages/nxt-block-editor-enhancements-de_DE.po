@@ -20,8 +20,8 @@ msgstr "Block-Editor-Erweiterungen"
 msgid "Settings"
 msgstr "Einstellungen"
 
-msgid "Expands padding, margin and Group layout controls in the block inspector."
-msgstr "Blendet Padding-, Margin- und Gruppen-Layout-Steuerelemente im Block-Inspektor ein."
+msgid "Expands padding, margin and layout width controls in the block inspector for every supported block."
+msgstr "Blendet Padding-, Margin- und Layout-Breiten im Block-Inspektor für alle unterstützten Blöcke ein."
 
 msgid "Spacing"
 msgstr "Abstand"
@@ -53,11 +53,11 @@ msgstr "Oben, Rechts, Unten und Links als getrennte Margin-Felder anzeigen."
 msgid "Layout"
 msgstr "Layout"
 
-msgid "Show Group layout width controls"
-msgstr "Layout-Breiten der Gruppe anzeigen"
+msgid "Show layout width controls"
+msgstr "Layout-Breiten anzeigen"
 
-msgid "When inner blocks use content width, reveal Content width, Wide width and Justification without the Layout options menu."
-msgstr "Wenn innere Blöcke die Inhaltsbreite nutzen, Inhaltsbreite, erweiterte Breite und Anordnung ohne das Layout-Optionsmenü anzeigen."
+msgid "Enable inner content width when needed, then reveal Content width, Wide width and Justification without the Layout options menu."
+msgstr "Innen-Inhaltsbreite bei Bedarf aktivieren und Inhaltsbreite, erweiterte Breite sowie Anordnung ohne Layout-Optionsmenü anzeigen."
 
 msgid "Toggle inspector helpers individually."
 msgstr "Inspector-Helfer einzeln ein- und ausschalten."
@@ -83,8 +83,8 @@ msgstr "Inhaltsbreite"
 msgid "Wide width"
 msgstr "Erweiterte Breite"
 
-msgid "Group width controls in the block inspector under Design → Layout."
-msgstr "Gruppen-Breiten im Block-Inspektor unter Design → Layout."
+msgid "Content width controls in the block inspector under Design → Layout (Group, Cover, and other layout-capable blocks)."
+msgstr "Inhaltsbreiten im Block-Inspektor unter Design → Layout (Gruppe, Cover und andere Layout-Blöcke)."
 
 msgid "Inner spacing"
 msgstr "Innenabstand"

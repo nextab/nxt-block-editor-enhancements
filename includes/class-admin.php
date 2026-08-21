@@ -127,12 +127,12 @@ class Nxt_Bee_Admin {
 			),
 			'layout'  => array(
 				'label'       => __( 'Layout', 'nxt-block-editor-enhancements' ),
-				'description' => __( 'Group width controls in the block inspector under Design → Layout.', 'nxt-block-editor-enhancements' ),
+				'description' => __( 'Content width controls in the block inspector under Design → Layout (Group, Cover, and other layout-capable blocks).', 'nxt-block-editor-enhancements' ),
 				'visual'      => 'layout',
 				'fields'      => array(
 					'expand_layout' => array(
-						'label' => __( 'Show Group layout width controls', 'nxt-block-editor-enhancements' ),
-						'help'  => __( 'When inner blocks use content width, reveal Content width, Wide width and Justification without the Layout options menu.', 'nxt-block-editor-enhancements' ),
+						'label' => __( 'Show layout width controls', 'nxt-block-editor-enhancements' ),
+						'help'  => __( 'Enable inner content width when needed, then reveal Content width, Wide width and Justification without the Layout options menu.', 'nxt-block-editor-enhancements' ),
 						'icon'  => 'content-width',
 					),
 				),
