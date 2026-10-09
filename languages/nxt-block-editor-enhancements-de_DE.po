@@ -59,6 +59,18 @@ msgstr "Layout-Breiten anzeigen"
 msgid "Enable inner content width when needed, then reveal Content width, Wide width and Justification without the Layout options menu."
 msgstr "Innen-Inhaltsbreite bei Bedarf aktivieren und Inhaltsbreite, erweiterte Breite sowie Anordnung ohne Layout-Optionsmenü anzeigen."
 
+msgid "Equal grid item height"
+msgstr "Einheitliche Grid-Höhe"
+
+msgid "For Group blocks with Grid layout: add a toggle to stretch all items to the same height."
+msgstr "Bei Gruppen mit Grid-Layout: Schalter, der alle Elemente auf dieselbe Höhe streckt."
+
+msgid "Equal item height"
+msgstr "Einheitliche Höhe"
+
+msgid "Make every item in this grid the same height."
+msgstr "Alle Elemente in diesem Grid auf dieselbe Höhe bringen."
+
 msgid "Toggle inspector helpers individually."
 msgstr "Inspector-Helfer einzeln ein- und ausschalten."
 

@@ -1,0 +1,6 @@
+/**
+ * Equal-height grid items (Group layout type: grid).
+ */
+.wp-block-group.is-layout-grid.has-equal-item-height {
+	grid-auto-rows: 1fr;
+}

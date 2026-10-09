@@ -135,6 +135,11 @@ class Nxt_Bee_Admin {
 						'help'  => __( 'Enable inner content width when needed, then reveal Content width, Wide width and Justification without the Layout options menu.', 'nxt-block-editor-enhancements' ),
 						'icon'  => 'content-width',
 					),
+					'equal_grid_height' => array(
+						'label' => __( 'Equal grid item height', 'nxt-block-editor-enhancements' ),
+						'help'  => __( 'For Group blocks with Grid layout: add a toggle to stretch all items to the same height.', 'nxt-block-editor-enhancements' ),
+						'icon'  => 'content-width',
+					),
 				),
 			),
 		);

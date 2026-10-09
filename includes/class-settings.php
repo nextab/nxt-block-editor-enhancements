@@ -32,11 +32,12 @@ class Nxt_Bee_Settings {
 	 */
 	public static function defaults(): array {
 		return array(
-			'expand_padding' => true,
-			'unlink_padding' => true,
-			'expand_margin'  => true,
-			'unlink_margin'  => true,
-			'expand_layout'  => true,
+			'expand_padding'     => true,
+			'unlink_padding'     => true,
+			'expand_margin'      => true,
+			'unlink_margin'      => true,
+			'expand_layout'      => true,
+			'equal_grid_height'  => true,
 		);
 	}
 

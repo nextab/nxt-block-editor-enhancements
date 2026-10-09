@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Block Editor Enhancements
  * Description:       Expands padding, margin and layout width controls in the block inspector for every supported block.
- * Version:           1.3.0
+ * Version:           1.4.1
  * Requires at least: 6.5
  * Requires PHP:      7.4
  * Author:            nexTab - Oliver Gehrmann
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'NXT_BEE_VERSION', '1.3.0' );
+define( 'NXT_BEE_VERSION', '1.4.1' );
 define( 'NXT_BEE_FILE', __FILE__ );
 define( 'NXT_BEE_PATH', plugin_dir_path( __FILE__ ) );
 define( 'NXT_BEE_URL', plugin_dir_url( __FILE__ ) );

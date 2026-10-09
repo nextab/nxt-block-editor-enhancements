@@ -8,10 +8,20 @@
 	const features = config.features ?? {};
 	const { addFilter } = wp.hooks;
 	const { subscribe, select } = wp.data ?? {};
+	const { createElement: el, Fragment } = wp.element ?? {};
+	const { InspectorControls } = wp.blockEditor ?? {};
+	const { ToggleControl } = wp.components ?? {};
+	const { __ } = wp.i18n ?? { __: (s) => s };
 
 	const LINKED_ICON_PATH = 'M10 17.389H8.444A5.194';
+	const EQUAL_HEIGHT_CLASS = 'has-equal-item-height';
 	const PADDING_LABELS = ['padding', 'innenabstand'];
 	const MARGIN_LABELS = ['margin', 'außenabstand', 'aussenabstand'];
+	const INNER_CONTENT_WIDTH_ALIASES = [
+		'inner blocks use content width',
+		'innenblöcke nutzen inhaltsbreite',
+		'innenblocks nutzen inhaltsbreite',
+	];
 	const LAYOUT_MENU_ALIASES = [
 		'inhaltsbreite',
 		'erweiterte breite',
@@ -84,6 +94,66 @@
 			};
 		}
 	);
+
+	function hasToken(className, token) {
+		return (className ?? '').split(/\s+/).filter(Boolean).includes(token);
+	}
+
+	function toggleToken(className, token, enabled) {
+		const tokens = new Set((className ?? '').split(/\s+/).filter(Boolean));
+		if (enabled) {
+			tokens.add(token);
+		} else {
+			tokens.delete(token);
+		}
+		return Array.from(tokens).join(' ');
+	}
+
+	if (
+		features.equal_grid_height &&
+		el &&
+		InspectorControls &&
+		ToggleControl
+	) {
+		addFilter(
+			'editor.BlockEdit',
+			'nxt-block-editor-enhancements/equal-grid-height',
+			(BlockEdit) => (props) => {
+				const isGrid = props.attributes?.layout?.type === 'grid';
+				const checked = hasToken(props.attributes?.className, EQUAL_HEIGHT_CLASS);
+
+				return el(
+					Fragment,
+					null,
+					el(BlockEdit, props),
+					isGrid
+						? el(
+							InspectorControls,
+							{ group: 'styles' },
+							el(ToggleControl, {
+								__nextHasNoMarginBottom: true,
+								label: __('Equal item height', 'nxt-block-editor-enhancements'),
+								help: __(
+									'Make every item in this grid the same height.',
+									'nxt-block-editor-enhancements'
+								),
+								checked,
+								onChange: (value) => {
+									props.setAttributes({
+										className: toggleToken(
+											props.attributes.className,
+											EQUAL_HEIGHT_CLASS,
+											value
+										),
+									});
+								},
+							})
+						)
+						: null
+				);
+			}
+		);
+	}
 
 	function normalizeLabel(text) {
 		return (text ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -219,9 +289,17 @@
 		);
 	}
 
+	// Each control is unlinked once per mount. The inspector remounts its controls
+	// on every block or tab change, so tracking the DOM node keeps this independent
+	// of timing and still respects a manual re-link by the user.
+	const unlinkedControls = new WeakSet();
+
 	function unlinkSpacingValues() {
 		let touched = false;
 		document.querySelectorAll('.spacing-sizes-control').forEach((control) => {
+			if (unlinkedControls.has(control)) {
+				return;
+			}
 			const kind = spacingControlKind(control);
 			if (kind === 'padding' && !features.unlink_padding) {
 				return;
@@ -236,7 +314,11 @@
 			const linkButton = control.querySelector(
 				'.spacing-sizes-control__header button.components-button.has-icon'
 			);
-			if (linkButton && isSpacingLinkButtonLinked(linkButton)) {
+			if (!linkButton) {
+				return;
+			}
+			unlinkedControls.add(control);
+			if (isSpacingLinkButtonLinked(linkButton)) {
 				nativeClick(linkButton);
 				touched = true;
 			}
@@ -245,6 +327,12 @@
 	}
 
 	function isDesignTabActive() {
+		// Blocks without settings controls (e.g. heading, paragraph) render the
+		// inspector without Settings/Styles tabs — the design panels are then always visible.
+		if (!document.querySelector('.block-editor-block-inspector [role="tab"]')) {
+			return true;
+		}
+
 		const openStylesPanel = document.querySelector(
 			'[role="tabpanel"][data-open="true"][id$="-styles-view"], [role="tabpanel"][data-open="true"][aria-labelledby*="styles"]'
 		);
@@ -262,23 +350,6 @@
 		});
 	}
 
-	function openDesignTab() {
-		if (isDesignTabActive()) {
-			return false;
-		}
-		const target = Array.from(document.querySelectorAll('[role="tab"]')).find((tab) => {
-			const label = normalizeLabel(
-				`${tab.textContent ?? ''} ${tab.id ?? ''} ${tab.getAttribute('aria-controls') ?? ''}`
-			);
-			return label.includes('stile') || label.includes('design') || label.includes('styles');
-		});
-		if (!target || target.getAttribute('aria-selected') === 'true') {
-			return false;
-		}
-		nativeClick(target);
-		return true;
-	}
-
 	function needsDesignTabPanels() {
 		return (
 			features.expand_layout ||
@@ -289,20 +360,7 @@
 		);
 	}
 
-	async function ensureDesignTabPanels() {
-		if (!needsDesignTabPanels()) {
-			return true;
-		}
-		if (
-			document.querySelector('.dimensions-block-support-panel') ||
-			document.querySelector('.layout-block-support-panel')
-		) {
-			return true;
-		}
-		if (!openDesignTab()) {
-			return false;
-		}
-		await sleep(150);
+	function designPanelsPresent() {
 		return !!(
 			document.querySelector('.dimensions-block-support-panel') ||
 			document.querySelector('.layout-block-support-panel')
@@ -398,6 +456,11 @@
 		return hasSpacingSupport(spacing, key);
 	}
 
+	function selectedBlockIsGridLayout() {
+		const block = select?.('core/block-editor')?.getSelectedBlock?.();
+		return block?.attributes?.layout?.type === 'grid';
+	}
+
 	function neededDimensionAliases() {
 		const aliases = [];
 		if (features.expand_padding && selectedBlockSupportsSpacing('padding')) {
@@ -447,6 +510,19 @@
 		return dimensionsFullyVisible();
 	}
 
+	function isGridLayoutPanel(panel) {
+		if (!panel) {
+			return false;
+		}
+		if (
+			panel.querySelector('.block-editor-hooks__grid-layout-columns-and-rows-controls') ||
+			panel.querySelector('.block-editor-hooks__grid-layout-minimum-width-control')
+		) {
+			return true;
+		}
+		return selectedBlockIsGridLayout();
+	}
+
 	function layoutWidthControlsVisible(panel) {
 		if (!panel) {
 			return false;
@@ -459,8 +535,15 @@
 		return labels.some((label) => LAYOUT_MENU_ALIASES.some((alias) => label.includes(alias)));
 	}
 
+	function findInnerContentWidthToggle(panel) {
+		return Array.from(panel.querySelectorAll('.components-toggle-control')).find((control) => {
+			const label = normalizeLabel(control.textContent);
+			return INNER_CONTENT_WIDTH_ALIASES.some((alias) => label.includes(alias));
+		})?.querySelector('input[type="checkbox"]') ?? null;
+	}
+
 	async function ensureInnerContentWidth(panel) {
-		const toggle = panel.querySelector('.components-toggle-control input[type="checkbox"]');
+		const toggle = findInnerContentWidthToggle(panel);
 		if (!toggle) {
 			return true;
 		}
@@ -474,22 +557,23 @@
 
 	async function expandLayoutControls(panel) {
 		if (!panel) {
-			return false;
+			return true;
 		}
 
-		const toggleReady = await ensureInnerContentWidth(panel);
-		if (!toggleReady) {
-			return false;
+		// Grid layout already exposes its own controls — do not open width menus.
+		if (isGridLayoutPanel(panel)) {
+			return true;
 		}
+
+		await ensureInnerContentWidth(panel);
 
 		if (layoutWidthControlsVisible(panel)) {
 			return true;
 		}
 
 		await openPanelMenuAndEnable(panel, LAYOUT_MENU_ALIASES);
-		return layoutWidthControlsVisible(
-			document.querySelector('.layout-block-support-panel') ?? panel
-		);
+		// One pass only — never loop on missing menu items for this layout type.
+		return true;
 	}
 
 	function spacingFeaturesNeeded() {
@@ -502,16 +586,18 @@
 	}
 
 	async function enhanceInspector() {
+		if (!needsDesignTabPanels()) {
+			return { spacing: true, layout: true, ready: true, waitingForDesignTab: false };
+		}
+
+		// Never steal focus by switching tabs. Wait until Design/Styles is already open.
+		if (!isDesignTabActive() || !designPanelsPresent()) {
+			return { spacing: false, layout: false, ready: false, waitingForDesignTab: true };
+		}
+
 		const snapshot = captureFocus();
-
-		await ensureDesignTabPanels();
-
 		const dimensionsPanel = document.querySelector('.dimensions-block-support-panel');
 		const layoutPanel = document.querySelector('.layout-block-support-panel');
-
-		if (needsDesignTabPanels() && !dimensionsPanel && !layoutPanel) {
-			return { spacing: false, layout: false, ready: false };
-		}
 
 		try {
 			let spacingDone = !spacingFeaturesNeeded();
@@ -534,12 +620,18 @@
 
 			let layoutDone = !features.expand_layout;
 			if (!layoutDone) {
-				layoutDone = layoutPanel
-					? await expandLayoutControls(layoutPanel)
-					: true;
+				layoutDone = true;
+				if (layoutPanel) {
+					await expandLayoutControls(layoutPanel);
+				}
 			}
 
-			return { spacing: spacingDone, layout: layoutDone, ready: true };
+			return {
+				spacing: spacingDone,
+				layout: layoutDone,
+				ready: true,
+				waitingForDesignTab: false,
+			};
 		} finally {
 			restoreCanvasFocus(snapshot);
 			requestAnimationFrame(() => restoreCanvasFocus(snapshot));
@@ -564,8 +656,18 @@
 		}
 		inflight = true;
 		window.setTimeout(() => {
+			let waitingForDesignTab = false;
+			const blockId = lastBlockId;
 			enhanceInspector()
 				.then((result) => {
+					// Selection changed mid-run: the result belongs to the previous block.
+					if (blockId !== lastBlockId) {
+						return;
+					}
+					waitingForDesignTab = !!result.waitingForDesignTab;
+					if (waitingForDesignTab) {
+						return;
+					}
 					if (result.spacing) {
 						spacingDoneForBlock = true;
 					}
@@ -574,20 +676,18 @@
 					}
 					if (!result.ready) {
 						retriesForCurrent += 1;
-					} else if (
-						(!result.layout && features.expand_layout) ||
-						(!result.spacing && spacingFeaturesNeeded())
-					) {
+					} else if (!result.spacing && spacingFeaturesNeeded()) {
 						retriesForCurrent += 1;
 					}
-					if (retriesForCurrent >= 10) {
+					if (retriesForCurrent >= 6) {
 						layoutDoneForBlock = true;
 						spacingDoneForBlock = true;
 					}
 				})
 				.finally(() => {
 					inflight = false;
-					if (!blockFullyEnhanced()) {
+					// While Design tab is closed, do not poll — MutationObserver waits for the user.
+					if (!waitingForDesignTab && !blockFullyEnhanced()) {
 						queueEnhance();
 					}
 				});
@@ -618,15 +718,27 @@
 		features.unlink_padding ||
 		features.unlink_margin;
 
-	if (needsDomWork) {
+	function observeInspector() {
 		const observerRoot =
 			document.querySelector('.interface-interface-skeleton__sidebar') ?? document.body;
 		const observer = new MutationObserver(() => {
+			if (features.unlink_padding || features.unlink_margin) {
+				unlinkSpacingValues();
+			}
 			if (!lastBlockId || blockFullyEnhanced() || inflight) {
 				return;
 			}
 			queueEnhance();
 		});
 		observer.observe(observerRoot, { childList: true, subtree: true });
+	}
+
+	if (needsDomWork) {
+		// The script loads in the head, where document.body does not exist yet.
+		if (document.body) {
+			observeInspector();
+		} else {
+			document.addEventListener('DOMContentLoaded', observeInspector);
+		}
 	}
 })(window.wp, window.nxtBlockEditorEnhancements);
